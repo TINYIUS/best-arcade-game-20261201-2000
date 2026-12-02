@@ -2,7 +2,7 @@
 // (score at the top, hearts in a corner, the wave number) and the four screens.
 // All art is drawn on the canvas — no images, no fonts from the network.
 
-import { FIELD, FONT, LIVES, PALETTE, PLAYER, SPORE, WAVE } from './config.js';
+import { ENEMIES, FIELD, FONT, LIVES, PALETTE, PLAYER, SPORE, WAVE } from './config.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -78,15 +78,23 @@ export function createRenderer(canvas) {
 
     // Two soft nebulae, fixed in the garden so the backdrop never distracts.
     const neb1 = ctx.createRadialGradient(260, 150, 10, 260, 150, 340);
-    neb1.addColorStop(0, 'rgba(93, 242, 214, 0.10)');
+    neb1.addColorStop(0, 'rgba(93, 242, 214, 0.16)');
     neb1.addColorStop(1, 'rgba(93, 242, 214, 0)');
     ctx.fillStyle = neb1;
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
     const neb2 = ctx.createRadialGradient(1050, 580, 10, 1050, 580, 380);
-    neb2.addColorStop(0, 'rgba(255, 93, 143, 0.10)');
+    neb2.addColorStop(0, 'rgba(255, 93, 143, 0.16)');
     neb2.addColorStop(1, 'rgba(255, 93, 143, 0)');
     ctx.fillStyle = neb2;
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+
+    // A faint dot grid so the dark field never reads as empty.
+    ctx.fillStyle = 'rgba(180, 170, 230, 0.05)';
+    for (let gx = 80; gx < FIELD.width; gx += 80) {
+      for (let gy = 80; gy < FIELD.height; gy += 80) {
+        ctx.fillRect(gx, gy, 1.5, 1.5);
+      }
+    }
 
     for (const s of state.stars) {
       const tw = 0.45 + 0.35 * Math.sin(state.time * (1 + s.layer * 0.4) + s.twinkle);
@@ -154,17 +162,35 @@ export function createRenderer(canvas) {
     ctx.translate(e.x, e.y);
     const flash = e.flash > 0;
     const body = flash ? '#ffffff' : e.color;
-    if (e.type === 'thorn') {
+    if (e.type === 'thorn' || e.type === 'golden') {
       ctx.rotate(state.time * 1.4 + e.phase);
+      ctx.shadowColor = body;
+      ctx.shadowBlur = e.type === 'golden' ? 22 : 14;
       ctx.fillStyle = body;
       starPath(ctx, 0, 0, e.radius + 5, 8, 0.55);
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.fillStyle = '#2a0a18';
       ctx.beginPath();
       ctx.arc(0, 0, 5, 0, TAU);
       ctx.fill();
     } else if (e.type === 'dart') {
       const lunging = e.lungeState === 1;
+      // Telegraph: a dashed line at the player while the dart winds up.
+      if (lunging) {
+        const pa = Math.atan2(state.player.y - e.y, state.player.x - e.x);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 159, 67, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(pa) * (e.radius + 8), Math.sin(pa) * (e.radius + 8));
+        ctx.lineTo(Math.cos(pa) * (e.radius + 150), Math.sin(pa) * (e.radius + 150));
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.shadowColor = body;
+      ctx.shadowBlur = 14;
       ctx.rotate(e.lungeState === 2 ? e.lungeAngle : Math.atan2(e.vy, e.vx));
       ctx.fillStyle = lunging ? '#ffffff' : body;
       ctx.beginPath();
@@ -174,6 +200,7 @@ export function createRenderer(canvas) {
       ctx.lineTo(-e.radius, e.radius * 0.75);
       ctx.closePath();
       ctx.fill();
+      ctx.shadowBlur = 0;
       if (lunging) {
         ctx.strokeStyle = 'rgba(255, 159, 67, 0.7)';
         ctx.lineWidth = 2;
@@ -184,9 +211,12 @@ export function createRenderer(canvas) {
       }
     } else if (e.type === 'weaver') {
       ctx.rotate(state.time * 0.8 + e.phase);
+      ctx.shadowColor = body;
+      ctx.shadowBlur = 14;
       ctx.fillStyle = body;
       polygon(ctx, 0, 0, e.radius, 6, 0);
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
       ctx.lineWidth = 2;
       polygon(ctx, 0, 0, e.radius + 6, 6, Math.PI / 6);
@@ -197,9 +227,12 @@ export function createRenderer(canvas) {
       ctx.fill();
     } else if (e.type === 'brute') {
       ctx.rotate(state.time * 0.5 + e.phase);
+      ctx.shadowColor = body;
+      ctx.shadowBlur = 16;
       ctx.fillStyle = body;
       polygon(ctx, 0, 0, e.radius, 8, 0);
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.fillStyle = '#3d0a0a';
       polygon(ctx, 0, 0, e.radius * 0.55, 8, Math.PI / 8);
       ctx.fill();
@@ -231,7 +264,7 @@ export function createRenderer(canvas) {
       ctx.arc(0, 0, e.radius * 0.2, 0, TAU);
       ctx.fill();
       // Its health, as a ring, so the fight's length is visible at a glance.
-      const maxHp = e.type === 'brambleheart' ? 34 : 1;
+      const maxHp = ENEMIES.brambleheart.hp;
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -362,11 +395,18 @@ export function createRenderer(canvas) {
     ctx.font = `800 14px ${FONT}`;
     ctx.fillText(dashReady ? 'DASH READY  [SHIFT]' : 'DASH …', 28, FIELD.height - 28);
     if (!dashReady) {
-      const frac = 1 - p.dashCooldown / 1.6;
+      const frac = 1 - p.dashCooldown / PLAYER.dashCooldown;
       ctx.fillStyle = 'rgba(93, 242, 214, 0.25)';
       ctx.fillRect(28, FIELD.height - 20, 110, 4);
       ctx.fillStyle = PALETTE.player;
       ctx.fillRect(28, FIELD.height - 20, 110 * frac, 4);
+    }
+    // Petal weapon level, when it has grown past a single shot.
+    if (state.fireLevel > 1) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffd166';
+      ctx.font = `800 14px ${FONT}`;
+      ctx.fillText(`PETALS x${state.fireLevel}`, 28, FIELD.height - 52);
     }
     ctx.textAlign = 'right';
     ctx.fillStyle = PALETTE.muted;
@@ -412,7 +452,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = PALETTE.text;
     ctx.font = `600 24px ${FONT}`;
     ctx.fillText('a bloom-ship arcade · shoot the thorns · gather the spores', FIELD.width / 2, 292);
-    panel(FIELD.width / 2 - 340, 330, 680, 150);
+    panel(FIELD.width / 2 - 340, 330, 680, 176);
     ctx.fillStyle = PALETTE.text;
     ctx.font = `600 19px ${FONT}`;
     ctx.fillText('WASD / arrows — fly      Mouse — aim      Hold click / Space — fire petals', FIELD.width / 2, 368);
@@ -420,6 +460,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#ffd166';
     ctx.font = `700 18px ${FONT}`;
     ctx.fillText('Spores feed your combo — longer chains pay more. Dashing kills, too.', FIELD.width / 2, 444);
+    ctx.fillText('Golden thorns pay triple · near misses feed your combo', FIELD.width / 2, 474);
     if (best > 0) {
       ctx.fillStyle = PALETTE.muted;
       ctx.font = `700 17px ${FONT}`;
