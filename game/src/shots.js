@@ -9,8 +9,8 @@ import { EVENT_OVER } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 const TITLE_SECONDS = 6;
-const PLAY_SECONDS = 24;
-const BATTLE_SECONDS = 58;
+const PLAY_SECONDS = 40;
+const BATTLE_SECONDS = 80;
 const END_PLAY_SECONDS = 42;
 const END_LIMIT_SECONDS = 600;
 const SAMPLE = 1 / 30;
@@ -107,9 +107,9 @@ function autopilot(state, horizon, skilled) {
   }
   const aim = foe ? { x: foe.enemy.x, y: foe.enemy.y, seen: true } : { x: p.x, y: p.y - 100, seen: true };
   const dash = skilled && foe !== null && foe.dist < 70 && p.dashCooldown <= 0;
-  // Fire in bursts with a short breather, as a human does: it keeps the garden
-  // crowded enough to be worth screenshotting, and it is how the game is played.
-  const firing = skilled && foe !== null && foe.dist < 560 && (state.time % 1.7) < 1.15;
+  // Fire whenever a thorn is in range: a busy sky of petals reads far better
+  // in a screenshot than the old bursts-with-breathers rhythm.
+  const firing = skilled && foe !== null && foe.dist < 560;
   return {
     move: { x: mx, y: my },
     aim,
@@ -143,8 +143,8 @@ export function stageShot(name, world) {
     if (events & EVENT_OVER) { over = true; break; }
     // Stop on a busy frame, not a fixed clock: the wave at its fullest, mid-fight.
     if (!givingUp && state.phase === 'fighting') {
-      if (name === 'play' && state.time > 10 && state.enemies.length >= 7) break;
-      if (name === 'battle' && state.wave >= 3 && state.enemies.length >= 9) break;
+      if (name === 'play' && state.time > 12 && state.enemies.length >= 10) break;
+      if (name === 'battle' && state.wave >= 4 && state.enemies.length >= 12) break;
     }
   }
   return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: state.score };
