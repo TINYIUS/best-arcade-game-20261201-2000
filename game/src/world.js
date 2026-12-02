@@ -39,10 +39,10 @@ function waveComposition(random, wave) {
   const count = WAVE.baseCount + WAVE.perWave * wave;
   for (let i = 0; i < count; i += 1) {
     const roll = random.next();
-    if (wave >= 4 && i % 6 === 5) list.push('brute');
+    if (wave >= 3 && i % 6 === 5) list.push('brute');
     else if (wave >= 3 && roll < 0.24) list.push('weaver');
     else if (wave >= 2 && roll < 0.5) list.push('dart');
-    else list.push('thorn');
+    else list.push(wave >= 2 && random.next() < 0.12 ? 'golden' : 'thorn');
   }
   if (wave % 5 === 0) list.push('brambleheart');
   // Shuffle the queue so the wave never arrives in one predictable clump.
@@ -63,6 +63,7 @@ export function createWorld(random) {
     comboTimer: 0,
     multiplier: 1,
     kills: 0,
+    fireLevel: 1,
     shotsFired: 0,
     sporesGathered: 0,
     dashesUsed: 0,
@@ -125,14 +126,14 @@ export function createWorld(random) {
   function spawnEnemy(type) {
     const def = ENEMIES[type];
     const at = pickSpawnEdge(random, state.player);
-    const speedScale = 1 + (state.wave - 1) * (WAVE.speedScale - 1) * 0.5;
+    const speedScale = 1 + (state.wave - 1) * (WAVE.speedScale - 1) * 0.8;
     state.enemies.push({
       type, x: at.x, y: at.y, vx: 0, vy: 0,
       hp: def.hp, radius: def.radius, speed: def.speed * speedScale,
       score: def.score, sporeCount: def.spores, color: def.color,
       phase: random.angle(), lungeTimer: random.range(1.2, 2.4),
       lungeState: 0, lungeAngle: 0, spawnTimer: random.range(2.5, 4),
-      flash: 0, born: state.time,
+      flash: 0, grazeTimer: 0, born: state.time,
     });
   }
 
@@ -151,6 +152,12 @@ export function createWorld(random) {
     const gained = enemy.score * mult + (byDash ? 150 * mult : 0);
     state.score += gained;
     state.kills += 1;
+    // Petal weapon levels: every 12 kills the bloom-ship fans out one more shot.
+    if (state.kills % 12 === 0 && state.fireLevel < 3) {
+      state.fireLevel += 1;
+      popup(state.player.x, state.player.y - 64, `PETALS x${state.fireLevel}`, '#8ef7ff');
+      state.sfx.push('waveClear');
+    }
     popup(enemy.x, enemy.y, `+${gained}`, byDash ? '#8ef7ff' : '#ffd166');
     burst(enemy.x, enemy.y, enemy.color, enemy.type === 'brambleheart' ? 40 : 14, 260);
     burst(enemy.x, enemy.y, '#ffffff', 6, 180, 0.35, 2);
@@ -172,6 +179,8 @@ export function createWorld(random) {
     state.comboLinks = 0;
     state.comboTimer = 0;
     state.multiplier = 1;
+    state.fireLevel = Math.max(1, state.fireLevel - 1);
+    popup(p.x, p.y - 44, 'HIT!', '#ff5d8f');
     p.invuln = PLAYER.invulnerable;
     p.vx = -p.vx * 0.4;
     p.vy = -p.vy * 0.4;
@@ -247,14 +256,18 @@ export function createWorld(random) {
 
     if (input.firing && p.fireTimer <= 0) {
       p.fireTimer = PLAYER.fireInterval;
-      const spread = random.range(-0.03, 0.03);
-      const a = p.angle + spread;
-      state.bullets.push({
-        x: p.x + Math.cos(a) * 20, y: p.y + Math.sin(a) * 20,
-        vx: Math.cos(a) * PLAYER.bulletSpeed, vy: Math.sin(a) * PLAYER.bulletSpeed,
-        life: BULLET.life,
-      });
-      state.shotsFired += 1;
+      // Petal weapon levels: one shot, then a pair, then a three-petal fan.
+      const angles = state.fireLevel === 1 ? [0] : state.fireLevel === 2 ? [-0.07, 0.07] : [-0.14, 0, 0.14];
+      for (const off of angles) {
+        const spread = random.range(-0.03, 0.03);
+        const a = p.angle + off + spread;
+        state.bullets.push({
+          x: p.x + Math.cos(a) * 20, y: p.y + Math.sin(a) * 20,
+          vx: Math.cos(a) * PLAYER.bulletSpeed, vy: Math.sin(a) * PLAYER.bulletSpeed,
+          life: BULLET.life,
+        });
+      }
+      state.shotsFired += angles.length;
       state.sfx.push('shoot');
     }
     return 0;
@@ -265,6 +278,7 @@ export function createWorld(random) {
     for (const e of state.enemies) {
       if (e.hp <= 0) continue;
       e.flash -= dt;
+      e.grazeTimer -= dt;
       const dx = p.x - e.x;
       const dy = p.y - e.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -275,7 +289,7 @@ export function createWorld(random) {
         if (e.lungeState === 0) {
           e.vx += (nx * e.speed * 0.4 - e.vx) * dt * 2;
           e.vy += (ny * e.speed * 0.4 - e.vy) * dt * 2;
-          if (e.lungeTimer <= 0) { e.lungeState = 1; e.lungeTimer = 0.35; e.lungeAngle = Math.atan2(dy, dx); }
+          if (e.lungeTimer <= 0) { e.lungeState = 1; e.lungeTimer = 0.5; e.lungeAngle = Math.atan2(dy, dx); }
         } else if (e.lungeState === 1) {
           e.vx *= 0.9;
           e.vy *= 0.9;
@@ -304,9 +318,9 @@ export function createWorld(random) {
           const at = { x: e.x + random.range(-30, 30), y: e.y + random.range(-30, 30) };
           state.enemies.push({
             type: 'thorn', x: at.x, y: at.y, vx: 0, vy: 0,
-            hp: 1, radius: 15, speed: 70, score: 50, sporeCount: 2,
+            hp: 1, radius: ENEMIES.thorn.radius, speed: ENEMIES.thorn.speed, score: 50, sporeCount: 2,
             color: ENEMIES.thorn.color, phase: random.angle(),
-            lungeTimer: 1, lungeState: 0, lungeAngle: 0, spawnTimer: 0, flash: 0, born: state.time,
+            lungeTimer: 1, lungeState: 0, lungeAngle: 0, spawnTimer: 0, flash: 0, grazeTimer: 0, born: state.time,
           });
         }
       } else {
@@ -391,13 +405,23 @@ export function createWorld(random) {
       for (const e of state.enemies) {
         if (e.hp <= 0) continue;
         const rr = e.radius + PLAYER.radius - 2;
-        if (dist2(p.x, p.y, e.x, e.y) < rr * rr) {
+        const d2 = dist2(p.x, p.y, e.x, e.y);
+        if (d2 < rr * rr) {
           if (p.dashTimer > 0) {
             killEnemy(e, true);
           } else {
             events |= hurtPlayer();
             if (events & EVENT_OVER) break;
           }
+        } else if (p.invuln <= 0 && p.dashTimer <= 0 && d2 < (rr + 26) * (rr + 26) && e.grazeTimer <= 0) {
+          // Graze: a near miss pays for the risk and feeds the combo.
+          e.grazeTimer = 0.5;
+          const gained = 40 * state.multiplier;
+          state.score += gained;
+          state.comboLinks += 1;
+          state.comboTimer = COMBO.windowSeconds;
+          state.multiplier = Math.min(COMBO.maxMultiplier, 1 + Math.floor(state.comboLinks / COMBO.linksPerStep));
+          popup(e.x, e.y - 18, `GRAZE +${gained}`, '#8ef7ff');
         }
       }
     }
@@ -460,14 +484,14 @@ export function createWorld(random) {
   function stepAttract(dt) {
     state.time += dt;
     // A slow drift of thorns and spores behind the title: no player, no deaths.
-    if (random.next() < dt * 0.9 && state.enemies.length < 9) {
+    if (random.next() < dt * 0.9 && state.enemies.length < 16) {
       const type = random.pick(['thorn', 'dart', 'weaver']);
       const def = ENEMIES[type];
       state.enemies.push({
         type, x: random.range(60, FIELD.width - 60), y: -30, vx: random.range(-14, 14), vy: random.range(26, 60),
         hp: 99, radius: def.radius, speed: 40, score: 0, sporeCount: 0,
         color: def.color, phase: random.angle(), lungeTimer: 1, lungeState: 0,
-        lungeAngle: 0, spawnTimer: 0, flash: 0, born: state.time,
+        lungeAngle: 0, spawnTimer: 0, flash: 0, grazeTimer: 0, born: state.time,
       });
     }
     for (const e of state.enemies) {
@@ -496,6 +520,7 @@ export function createWorld(random) {
     state.comboTimer = 0;
     state.multiplier = 1;
     state.kills = 0;
+    state.fireLevel = 1;
     state.shotsFired = 0;
     state.sporesGathered = 0;
     state.dashesUsed = 0;
@@ -516,10 +541,10 @@ export function createWorld(random) {
     state.popups = [];
     // A fixed starfield, seeded once per reset so screenshots are stable.
     state.stars = [];
-    for (let i = 0; i < 130; i += 1) {
+    for (let i = 0; i < 200; i += 1) {
       state.stars.push({
         x: random.range(0, FIELD.width), y: random.range(0, FIELD.height),
-        size: random.range(0.6, 2.2), layer: random.int(1, 3),
+        size: random.range(0.6, 2.6), layer: random.int(1, 3),
         twinkle: random.range(0, TAU),
       });
     }
