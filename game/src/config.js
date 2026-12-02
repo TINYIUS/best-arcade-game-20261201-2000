@@ -8,7 +8,7 @@ export const FIELD = { width: 1280, height: 720 };
 export const STEP = 1 / 60;
 
 export const PLAYER = {
-  radius: 15,
+  radius: 17,
   speed: 340,
   accel: 2600,
   friction: 6.5,
@@ -25,20 +25,21 @@ export const LIVES = 3;
 
 /** Points are multiplied by the combo multiplier when they are scored. */
 export const ENEMIES = {
-  thorn: { radius: 15, hp: 1, speed: 74, score: 50, spores: 2, color: '#ff5d8f' },
-  dart: { radius: 11, hp: 1, speed: 165, score: 80, spores: 2, color: '#ff9f43' },
-  weaver: { radius: 17, hp: 2, speed: 96, score: 120, spores: 3, color: '#b388ff' },
-  brute: { radius: 27, hp: 5, speed: 46, score: 250, spores: 5, color: '#ff5252' },
-  brambleheart: { radius: 46, hp: 34, speed: 34, score: 1000, spores: 12, color: '#ff2e63' },
+  thorn: { radius: 19, hp: 1, speed: 96, score: 50, spores: 2, color: '#ff5d8f' },
+  dart: { radius: 14, hp: 1, speed: 185, score: 80, spores: 2, color: '#ff9f43' },
+  weaver: { radius: 21, hp: 2, speed: 115, score: 120, spores: 3, color: '#b388ff' },
+  brute: { radius: 33, hp: 5, speed: 60, score: 250, spores: 5, color: '#ff5252' },
+  brambleheart: { radius: 54, hp: 34, speed: 34, score: 1000, spores: 12, color: '#ff2e63' },
+  golden: { radius: 16, hp: 1, speed: 110, score: 150, spores: 4, color: '#ffd166' },
 };
 
 /** Wave n fields this many enemies (before the boss, on every 5th wave). */
 export const WAVE = {
-  baseCount: 10,
-  perWave: 4,
-  spawnInterval: 0.5,
+  baseCount: 16,
+  perWave: 5,
+  spawnInterval: 0.34,
   intervalScale: 0.95,
-  minInterval: 0.18,
+  minInterval: 0.14,
   speedScale: 1.06,
   clearBonus: 200,
   bannerSeconds: 1.6,
@@ -46,7 +47,7 @@ export const WAVE = {
 };
 
 export const SPORE = {
-  radius: 7,
+  radius: 8.5,
   life: 7,
   magnetRadius: 110,
   magnetSpeed: 420,
@@ -56,7 +57,7 @@ export const SPORE = {
 /** Combo: each spore adds one link; the multiplier grows every 5 links, to x8. */
 export const COMBO = { linksPerStep: 5, maxMultiplier: 8, windowSeconds: 3.5 };
 
-export const BULLET = { radius: 5, life: 0.85 };
+export const BULLET = { radius: 6, life: 0.85 };
 
 export const PARTICLES = { max: 420 };
 
